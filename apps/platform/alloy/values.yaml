@@ -1,20 +1,13 @@
-controller:
-  type: daemonset   ## demonset
-
 alloy:
-  clustering:
-    enabled: true
   configMap:
     create: true
     content: |
-      logging {
-        level = "info"
-      }
-
+      // Discover Kubernetes pods
       discovery.kubernetes "pods" {
         role = "pod"
       }
 
+      // Add Kubernetes metadata and log file paths
       discovery.relabel "pod_logs" {
         targets = discovery.kubernetes.pods.targets
 
@@ -22,35 +15,98 @@ alloy:
           source_labels = ["__meta_kubernetes_namespace"]
           target_label  = "namespace"
         }
+
         rule {
           source_labels = ["__meta_kubernetes_pod_name"]
           target_label  = "pod"
         }
+
         rule {
           source_labels = ["__meta_kubernetes_pod_container_name"]
           target_label  = "container"
         }
+
         rule {
-          source_labels = ["__meta_kubernetes_pod_label_app"]
-          target_label  = "app"
+          source_labels = ["__meta_kubernetes_pod_node_name"]
+          target_label  = "node"
+        }
+
+        rule {
+          source_labels = [
+            "__meta_kubernetes_namespace",
+            "__meta_kubernetes_pod_name",
+          ]
+          separator    = "/"
+          target_label = "job"
+          replacement  = "$1/$2"
+        }
+
+        rule {
+          source_labels = [
+            "__meta_kubernetes_pod_uid",
+            "__meta_kubernetes_pod_container_name",
+          ]
+          separator    = "/"
+          target_label = "__path__"
+          replacement  = "/var/log/pods/*$1/*.log"
+        }
+
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_id"]
+          target_label  = "container_runtime"
+          regex         = "^(\\S+):\\/\\/.+$"
+          replacement   = "$1"
         }
       }
 
+      // Collect pod logs using the Kubernetes API
       loki.source.kubernetes "pod_logs" {
         targets    = discovery.relabel.pod_logs.output
-        forward_to = [loki.write.loki_endpoint.receiver]
-        tail_from_end = true
-        clustering {
-          enabled = true
-        }
+        forward_to = [loki.write.default.receiver]
       }
 
-      loki.write "loki_endpoint" {
+      // Forward logs to Loki
+      loki.write "default" {
         endpoint {
-          url = "http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push"
-          headers = {
-            "X-Scope-OrgID" = "platform",
-          }
+          url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
         }
       }
 
+      // Optional OTLP receiver for forwarding traces to Tempo
+      // otelcol.receiver.otlp "default" {
+      //   grpc {
+      //     endpoint = "0.0.0.0:4317"
+      //   }
+      //   http {
+      //     endpoint = "0.0.0.0:4318"
+      //   }
+      //   output {
+      //     traces = [otelcol.exporter.otlp.tempo.input]
+      //   }
+      // }
+
+      // otelcol.exporter.otlp "tempo" {
+      //   client {
+      //     endpoint = "tempo:4317"
+      //     tls {
+      //       insecure = true
+      //     }
+      //   }
+      // }
+
+  mounts:
+    varlog: true
+
+controller:
+  type: daemonset
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+rbac:
+  create: true

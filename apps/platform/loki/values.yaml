@@ -1,11 +1,23 @@
 deploymentMode: SingleBinary
 
 loki:
-  auth_enabled: true
+  podSecurityContext:
+    runAsUser: 2000
+    runAsGroup: 2000
+    runAsNonRoot: true
+    fsGroup: 2000
+
+  containerSecurityContext:
+    readOnlyRootFilesystem: true  ##Loki
+
+  auth_enabled: false
+
   commonConfig:
     replication_factor: 1
+
   storage:
     type: filesystem
+
   schemaConfig:
     configs:
       - from: "2024-04-01"
@@ -15,10 +27,12 @@ loki:
         index:
           prefix: loki_index_
           period: 24h
+
   limits_config:
-    retention_period: 3d
+    retention_period: 45d
+
   compactor:
-    working_directory: /var/loki/retention
+    working_directory: /var/loki/compactor
     retention_enabled: true
     delete_request_store: filesystem
 
@@ -27,32 +41,32 @@ singleBinary:
   persistence:
     enabled: true
     storageClass: longhorn
-    size: 10Gi
+    accessModes:
+      - ReadWriteOnce
+    size: 60Gi
 
-# Chart defaults are 3 each; must be 0 in SingleBinary mode
-backend:
-  replicas: 0
 read:
   replicas: 0
 write:
   replicas: 0
+backend:
+  replicas: 0
 
-# Memcached caches are on by default and request a lot of memory
 chunksCache:
   enabled: false
 resultsCache:
   enabled: false
+gateway:
+  enabled: false
 
 lokiCanary:
   enabled: false
+
+monitoring:
+  selfMonitoring:
+    enabled: false
+    grafanaAgent:
+      installOperator: false
+
 test:
   enabled: false
-
-gateway:
-  enabled: true
-  nginxConfig:
-    enableIPv6: false
-
-global:
-  dnsService: rke2-coredns-rke2-coredns
-  dnsNamespace: kube-system
