@@ -43,7 +43,7 @@ singleBinary:
     storageClass: longhorn
     accessModes:
       - ReadWriteOnce
-    size: 60Gi
+    size: 10Gi
 
 read:
   replicas: 0
