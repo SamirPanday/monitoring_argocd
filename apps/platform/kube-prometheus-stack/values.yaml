@@ -11,7 +11,7 @@ grafana:
       drop:
         - ALL
   service:
-    type: ClusterIP
+    type: NodePort
   sidecar:
     dashboards:
       enabled: true
