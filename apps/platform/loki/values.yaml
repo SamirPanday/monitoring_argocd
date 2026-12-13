@@ -24,9 +24,9 @@ loki:
     s3:
       endpoint: http://seaweedfs-s3.seaweedfs.svc:8333
       region: us-east-1
-      accessKeyId: 
-      secretAccessKey: 939e049eed0d7589cbd2
-      s3ForcePathStyle: c8cfc418c9a9d2de6b8ebb40446731dc2815171d086c0127
+      accessKeyId: "939e049eed0d7589cbd2"
+      secretAccessKey: "c8cfc418c9a9d2de6b8ebb40446731dc2815171d086c0127"
+      s3ForcePathStyle: true
       insecure: true
 
   storage_config:
